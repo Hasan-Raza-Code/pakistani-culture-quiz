@@ -288,14 +288,68 @@ Read-only aggregate for the result page. Optional; the server component uses the
 
 ---
 
-## 8. Test Fixtures and Helpers
+## 8. GET `/api/health`
+
+Unauthenticated, read-only deployment probe. Runs three checks and returns
+`200` only when all pass, otherwise `503`. It never returns connection strings,
+secret values or raw database messages.
+
+**Healthy 200**
+
+```json
+{
+  "status": "ok",
+  "checks": {
+    "env": { "ok": true },
+    "database": { "ok": true },
+    "quiz": { "ok": true, "activeQuizzes": 1, "questions": 20 }
+  }
+}
+```
+
+**Degraded 503 (examples)**
+
+```json
+{
+  "status": "degraded",
+  "checks": {
+    "env": { "ok": false, "missing": ["DATABASE_URL", "SESSION_PEPPER"] },
+    "database": { "ok": false, "category": "error" },
+    "quiz": { "ok": false }
+  }
+}
+```
+
+```json
+{
+  "status": "degraded",
+  "checks": {
+    "env": { "ok": true },
+    "database": { "ok": false, "code": "P1001", "category": "unreachable" },
+    "quiz": { "ok": false }
+  }
+}
+```
+
+- `env` reports only variable names (`DATABASE_URL`, `SESSION_PEPPER`) and
+  whether the pepper is long enough.
+- `database` runs `SELECT 1`; `category` is `unreachable`, `tls`, `schema` or
+  `error`, with the Prisma `code` when present.
+- `quiz` counts active quizzes and questions (empty database → `ok: false`).
+- Rate-limited by the shared `result` policy.
+
+**Errors:** 429, 500.
+
+---
+
+## 9. Test Fixtures and Helpers
 
 - `POST /api/quiz/start` accepts an internal-only test header? **No.** Tests use real cookies.
 - Expiry tests mutate `expiresAt` directly through Prisma (test-only DB client), never through the API.
 - Rate-limit tests set `RATE_LIMIT_PRESET=test` (higher limits) except the dedicated 429 test, which uses `default`.
 - A cookie jar helper stores `qz_session` and `qz_csrf` across requests and can deliberately corrupt the token.
 
-## 9. Endpoint Checklist (definition of done)
+## 10. Endpoint Checklist (definition of done)
 
 - [ ] Zod schema strict; unknown fields rejected
 - [ ] Rate limit policy attached

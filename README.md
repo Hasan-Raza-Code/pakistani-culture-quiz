@@ -117,6 +117,10 @@ dashboard variables are missing rather than silently misbehaving.
 
 4. Deploy (push to `main`, or `vercel --prod`). No build-time database access
    is required, so migrations may also be run after the first deploy.
+5. Open `https://<project>.vercel.app/api/health`. It must return `200` with
+   `checks.env`, `checks.database` and `checks.quiz` all `ok`. If it returns
+   `503`, the failing check tells you whether env vars, connectivity or the
+   migration/seed step is missing; it never prints secret values.
 
 Rotating `SESSION_PEPPER` invalidates every in-flight session and cookie, which
 is the intended way to force all guests to restart.
@@ -152,6 +156,7 @@ All endpoints are JSON and send `Cache-Control: no-store`.
 | `POST` | `/api/quiz/violation` | Record a security event. |
 | `POST` | `/api/quiz/submit` | Finalize and score the attempt. |
 | `GET` | `/api/quiz/result/[id]` | Read the result summary. |
+| `GET` | `/api/health` | Deployment probe: env, database, seeded quiz. |
 
 Full request/response contracts, status codes and rate limits live in
 [`specs/api.md`](specs/api.md). OpenAPI-style examples are not generated.
