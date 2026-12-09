@@ -1,0 +1,124 @@
+generator client {
+  provider = "prisma-client"
+  output   = "../lib/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum QuestionCategory {
+  HISTORY
+  FOOD
+  CULTURE
+  PLACES
+  LANGUAGES
+  FESTIVALS
+  SYMBOLS
+}
+
+enum SessionStatus {
+  ACTIVE
+  SUBMITTED
+  EXPIRED
+  INVALIDATED
+}
+
+enum SecurityEventType {
+  TAB_SWITCH
+  FULLSCREEN_EXIT
+  COPY
+  PASTE
+  CUT
+  CONTEXT_MENU
+  DEVTOOLS_SHORTCUT
+  DEVTOOLS_HEURISTIC
+  DRAG
+  SELECT
+  NETWORK_OFFLINE
+  NETWORK_ONLINE
+}
+
+model Quiz {
+  id               String        @id @default(cuid())
+  slug             String        @unique @default("pakistani-culture")
+  title            String
+  description      String
+  durationSeconds  Int           @default(900)
+  totalQuestions   Int           @default(20)
+  marksPerQuestion Int           @default(5)
+  passingScore     Int           @default(50)
+  isActive         Boolean       @default(true)
+  createdAt        DateTime      @default(now())
+  questions        Question[]
+  sessions         QuizSession[]
+}
+
+model Question {
+  id            String           @id @default(cuid())
+  quizId        String
+  quiz          Quiz             @relation(fields: [quizId], references: [id], onDelete: Cascade)
+  order         Int
+  questionText  String
+  category      QuestionCategory
+  options       String[]
+  correctAnswer Int
+  explanation   String
+  answers       QuizAnswer[]
+
+  @@unique([quizId, order])
+  @@index([quizId, category])
+}
+
+model QuizSession {
+  id                  String        @id @default(cuid())
+  quizId              String
+  quiz                Quiz          @relation(fields: [quizId], references: [id], onDelete: Restrict)
+  userId              String?
+  tokenHash           String        @unique
+  fingerprint         String?
+  userAgent           String?
+  startedAt           DateTime      @default(now())
+  expiresAt           DateTime
+  submittedAt         DateTime?
+  status              SessionStatus @default(ACTIVE)
+  score               Int?
+  violationCount      Int           @default(0)
+  tabSwitchCount      Int           @default(0)
+  fullscreenExitCount Int           @default(0)
+  createdAt           DateTime      @default(now())
+  answers             QuizAnswer[]
+  events              SecurityEvent[]
+
+  @@index([status, expiresAt])
+  @@index([quizId, status])
+  @@index([fingerprint, createdAt])
+}
+
+model QuizAnswer {
+  id             String      @id @default(cuid())
+  sessionId      String
+  session        QuizSession @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+  questionId     String
+  question       Question    @relation(fields: [questionId], references: [id], onDelete: Restrict)
+  selectedOption Int?
+  isCorrect      Boolean?
+  answeredAt     DateTime    @default(now())
+
+  @@unique([sessionId, questionId])
+  @@index([sessionId])
+  @@index([questionId])
+}
+
+model SecurityEvent {
+  id         String            @id @default(cuid())
+  sessionId  String
+  session    QuizSession       @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+  eventId    String
+  eventType  SecurityEventType
+  occurredAt DateTime          @default(now())
+  metadata   Json?
+
+  @@unique([sessionId, eventId])
+  @@index([sessionId, occurredAt])
+}
