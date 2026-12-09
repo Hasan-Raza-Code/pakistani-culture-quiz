@@ -85,6 +85,42 @@ Generate a pepper with:
 node -e "console.log(require('crypto').randomBytes(32).toString('base64url'))"
 ```
 
+## Deploying to Vercel
+
+`next build` does not need real secrets: server modules fall back to build-only
+placeholders during the Next.js build phase, so a clone with no `.env` still
+compiles. Every request path still validates the environment strictly at
+runtime, so the deployed app fails fast (with an explicit error) if the
+dashboard variables are missing rather than silently misbehaving.
+
+1. Create a hosted PostgreSQL database (Neon, Supabase, Vercel Postgres, …).
+   Serverless runtimes open many short-lived connections, so prefer the
+   provider's pooled connection string and keep it as `DATABASE_URL`.
+2. Add these variables in **Project → Settings → Environment Variables** for
+   both Production and Preview:
+
+   | Variable | Value |
+   | --- | --- |
+   | `DATABASE_URL` | Pooled PostgreSQL connection string. |
+   | `SESSION_PEPPER` | 32+ character random secret (see command above). |
+   | `NEXT_PUBLIC_APP_URL` | Canonical URL, e.g. `https://<project>.vercel.app`. |
+
+   Leave `RATE_LIMIT_PRESET` unset (or `default`) — raised presets are for tests.
+3. Create the schema and seed content against the hosted database from your
+   machine (migrations and seed are not run during the Vercel build):
+
+   ```powershell
+   $env:DATABASE_URL = "postgresql://…"
+   npm.cmd run db:deploy
+   npm.cmd run db:seed
+   ```
+
+4. Deploy (push to `main`, or `vercel --prod`). No build-time database access
+   is required, so migrations may also be run after the first deploy.
+
+Rotating `SESSION_PEPPER` invalidates every in-flight session and cookie, which
+is the intended way to force all guests to restart.
+
 ## Scripts
 
 | Script | Description |

@@ -112,6 +112,24 @@ development database so the seeded state is clean.
 > Note: `next/font/google` downloads fonts at build time. The reference build
 > had network access; an offline build needs a font cache or self-hosted fonts.
 
+### Build without secrets (Vercel parity)
+
+A build machine has no database or runtime secrets at build time. Verified by
+temporarily hiding `.env` and unsetting `DATABASE_URL` / `SESSION_PEPPER`:
+
+```powershell
+Move-Item .env .env.__buildcheck
+Remove-Item Env:\DATABASE_URL, Env:\SESSION_PEPPER -ErrorAction SilentlyContinue
+npm.cmd run build        # exit 0, all routes emitted as ƒ
+```
+
+`lib/env.ts` substitutes build-only placeholders while
+`NEXT_PHASE=phase-production-build`, and `lib/db.ts` defers creating the
+Prisma/pg client until first use, so "collect page data" no longer evaluates
+the connection string. Outside the build phase the same module still throws
+`Invalid server environment: …` on the first access, which is what a
+misconfigured deployment surfaces at request time.
+
 ## Mandated scenario traceability
 
 | # | Scenario | Where verified |
