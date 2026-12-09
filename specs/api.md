@@ -290,55 +290,32 @@ Read-only aggregate for the result page. Optional; the server component uses the
 
 ## 8. GET `/api/health`
 
-Unauthenticated, read-only deployment probe. Runs three checks and returns
-`200` only when all pass, otherwise `503`. It never returns connection strings,
-secret values or raw database messages.
+Deployment smoke check. Unauthenticated, `no-store`, always `force-dynamic`.
+Reports only booleans and a public Prisma error code — never secrets, URLs or
+messages. Not part of the quiz flow; no rate-limit bucket is consumed.
 
-**Healthy 200**
+**200 — ready**
 
 ```json
-{
-  "status": "ok",
-  "checks": {
-    "env": { "ok": true },
-    "database": { "ok": true },
-    "quiz": { "ok": true, "activeQuizzes": 1, "questions": 20 }
-  }
-}
+{ "ok": true, "checks": { "env": true, "database": true, "seeded": true }, "questions": 20 }
 ```
 
-**Degraded 503 (examples)**
+**503 — not ready**
 
 ```json
-{
-  "status": "degraded",
-  "checks": {
-    "env": { "ok": false, "missing": ["DATABASE_URL", "SESSION_PEPPER"] },
-    "database": { "ok": false, "category": "error" },
-    "quiz": { "ok": false }
-  }
-}
+{ "ok": false, "checks": { "env": false, "database": false, "seeded": false }, "missing": ["DATABASE_URL", "SESSION_PEPPER"] }
 ```
 
 ```json
-{
-  "status": "degraded",
-  "checks": {
-    "env": { "ok": true },
-    "database": { "ok": false, "code": "P1001", "category": "unreachable" },
-    "quiz": { "ok": false }
-  }
-}
+{ "ok": false, "checks": { "env": true, "database": false, "seeded": false }, "detail": "P1001" }
 ```
 
-- `env` reports only variable names (`DATABASE_URL`, `SESSION_PEPPER`) and
-  whether the pepper is long enough.
-- `database` runs `SELECT 1`; `category` is `unreachable`, `tls`, `schema` or
-  `error`, with the Prisma `code` when present.
-- `quiz` counts active quizzes and questions (empty database → `ok: false`).
-- Rate-limited by the shared `result` policy.
+```json
+{ "ok": false, "checks": { "env": true, "database": true, "seeded": false }, "questions": 0 }
+```
 
-**Errors:** 429, 500.
+`detail` is the Prisma error code when available (`P1001` unreachable,
+`P2021` missing table → migrations not applied) and `"connection"` otherwise.
 
 ---
 

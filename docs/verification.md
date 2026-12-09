@@ -27,9 +27,9 @@ dedicated test database.
 | `npm.cmd run typecheck` | Pass — no TypeScript errors |
 | `npm.cmd run lint` | Pass — no ESLint findings |
 | `npm.cmd run test:unit` | Pass — **7 files, 56 tests** |
-| `npm.cmd run test:api` | Pass — **12 files, 59 tests** |
+| `npm.cmd run test:api` | Pass — **11 files, 57 tests** |
 | `npx.cmd playwright test` | Pass — **22 tests** (20 desktop + 2 mobile, 1 worker) |
-| `npm.cmd run build` | Pass — compiled, TypeScript-checked, 10 routes emitted |
+| `npm.cmd run build` | Pass — compiled, TypeScript-checked, 11 routes emitted |
 | Production smoke (below) | Pass — hydration OK, no console/page errors |
 
 ## Test breakdown
@@ -51,8 +51,8 @@ Highlights:
 
 ### API integration (Vitest + real server + PostgreSQL)
 
-`tests/integration/`: `answer`, `authz`, `csrf`, `health`, `leakage`,
-`rate-limit`, `result`, `session`, `start`, `submit`, `timer`, `violation`.
+`tests/integration/`: `answer`, `authz`, `csrf`, `leakage`, `rate-limit`,
+`result`, `session`, `start`, `submit`, `timer`, `violation`.
 
 Highlights:
 
@@ -70,8 +70,6 @@ Highlights:
 - Start limiter returns `429` with `Retry-After` on the sixth request from one
   IP in a minute.
 - Leakage scan inspects every 2xx JSON body for forbidden keys and answer text.
-- `/api/health` returns `200` only when env, `SELECT 1` and a seeded active quiz
-  all pass; it returns variable names and Prisma codes, never secret values.
 
 ### End-to-end (Playwright)
 
