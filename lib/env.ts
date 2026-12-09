@@ -12,14 +12,27 @@ const envSchema = z.object({
   RATE_LIMIT_PRESET: z.enum(["default", "test", "e2e"]).default("default"),
 });
 
-const parsed = envSchema.safeParse(process.env);
+export type Env = z.infer<typeof envSchema>;
 
-if (!parsed.success) {
-  const issues = parsed.error.issues
-    .map((issue) => `${issue.path.join(".")}: ${issue.message}`)
-    .join("; ");
-  throw new Error(`Invalid server environment: ${issues}`);
+let cached: Env | null = null;
+
+function readEnv(): Env {
+  if (cached) return cached;
+  const parsed = envSchema.safeParse(process.env);
+  if (!parsed.success) {
+    const issues = parsed.error.issues
+      .map((issue) => `${issue.path.join(".")}: ${issue.message}`)
+      .join("; ");
+    throw new Error(`Invalid server environment: ${issues}`);
+  }
+  cached = parsed.data;
+  return cached;
 }
 
-export const env = parsed.data;
-export const isProduction = env.NODE_ENV === "production";
+export const env: Env = new Proxy({} as Env, {
+  get(_target, prop: string) {
+    return readEnv()[prop as keyof Env];
+  },
+}) as Env;
+
+export const isProduction = process.env.NODE_ENV === "production";
